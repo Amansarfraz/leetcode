@@ -9,63 +9,56 @@ class Solution(object):
         :type beforeItems: List[List[int]]
         :rtype: List[int]
         """
-        # Assign unique groups to ungrouped items
+        # 1. Give each ungrouped item (-1) its own unique group ID
+        group_id = m
         for i in range(n):
             if group[i] == -1:
-                group[i] = m
-                m += 1
-
+                group[i] = group_id
+                group_id += 1
+                
+        # 2. Build graphs and in-degree arrays for items and groups
         item_graph = defaultdict(list)
         item_indegree = [0] * n
-
+        
         group_graph = defaultdict(list)
-        group_indegree = [0] * m
-
-        for v in range(n):
-            for u in beforeItems[v]:
-                item_graph[u].append(v)
-                item_indegree[v] += 1
-
-                if group[u] != group[v]:
-                    group_graph[group[u]].append(group[v])
-                    group_indegree[group[v]] += 1
-
-        def topo(nodes, graph, indegree):
-            q = deque()
-
-            for node in nodes:
-                if indegree[node] == 0:
-                    q.append(node)
-
+        group_indegree = [0] * group_id
+        
+        for curr in range(n):
+            for prev in beforeItems[curr]:
+                item_graph[prev].append(curr)
+                item_indegree[curr] += 1
+                
+                if group[prev] != group[curr]:
+                    group_graph[group[prev]].append(group[curr])
+                    group_indegree[group[curr]] += 1
+                    
+        # Helper for Kahn's Topological Sort
+        def topo_sort(graph, indegree, total_nodes):
+            queue = deque([i for i in range(total_nodes) if indegree[i] == 0])
             order = []
-
-            while q:
-                cur = q.popleft()
-                order.append(cur)
-
-                for nxt in graph[cur]:
-                    indegree[nxt] -= 1
-                    if indegree[nxt] == 0:
-                        q.append(nxt)
-
-            return order if len(order) == len(nodes) else []
-
-        item_order = topo(range(n), item_graph, item_indegree[:])
-        if not item_order:
+            while queue:
+                node = queue.popleft()
+                order.append(node)
+                for nei in graph[node]:
+                    indegree[nei] -= 1
+                    if indegree[nei] == 0:
+                        queue.append(nei)
+            return order if len(order) == total_nodes else []
+            
+        # 3. Topologically sort both items and groups
+        item_order = topo_sort(item_graph, item_indegree, n)
+        group_order = topo_sort(group_graph, group_indegree, group_id)
+        
+        if not item_order or not group_order:
             return []
-
-        group_order = topo(range(m), group_graph, group_indegree[:])
-        if not group_order:
-            return []
-
-        group_items = defaultdict(list)
-
+            
+        # 4. Group sorted items together, then flatten by sorted group order
+        ordered_items_in_group = defaultdict(list)
         for item in item_order:
-            group_items[group[item]].append(item)
-
-        result = []
-
-        for g in group_order:
-            result.extend(group_items[g])
-
-        return result
+            ordered_items_in_group[group[item]].append(item)
+            
+        res = []
+        for grp in group_order:
+            res.extend(ordered_items_in_group[grp])
+            
+        return res
